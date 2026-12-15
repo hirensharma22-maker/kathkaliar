@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>કથકલી AR અનુભવ - પ્રાથમિક શાળા વાવડી</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Noto Sans Gujarati', sans-serif; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #111; color: #fff; }
+    #ar-container { position: relative; width: 100%; height: 100%; }
+
+    /* ઉપરનું હેડર */
+    .top-bar {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px);
+      padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.15);
+    }
+    .top-title { font-size: 15px; font-weight: bold; color: #fde047; }
+    .badge { font-size: 11px; background: #16a34a; color: #fff; padding: 3px 8px; border-radius: 999px; font-weight: bold; }
+
+    /* સ્કેનિંગ સૂચના */
+    .scan-hint {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 20;
+      background: rgba(0, 0, 0, 0.8); border: 1px solid #f59e0b; color: #fef08a;
+      padding: 10px 18px; border-radius: 999px; font-size: 14px; text-align: center;
+      width: 90%; max-width: 420px;
+    }
+
+    /* AR માહિતી અને YouTube બટન કાર્ડ */
+    #info-panel {
+      display: none; position: fixed; bottom: 16px; left: 12px; right: 12px; z-index: 30;
+      background: rgba(15, 23, 42, 0.95); border: 2px solid #22c55e;
+      border-radius: 16px; padding: 16px; max-width: 520px; margin: 0 auto;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    }
+    #info-panel h2 { font-size: 18px; color: #4ade80; margin-bottom: 6px; }
+    #info-panel p { font-size: 13.5px; line-height: 1.55; color: #e2e8f0; margin-bottom: 12px; }
+
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .yt-btn {
+      flex: 1; min-width: 180px; text-align: center; text-decoration: none;
+      background: linear-gradient(135deg, #dc2626, #f97316); color: #fff;
+      padding: 12px 16px; border-radius: 10px; font-weight: bold; font-size: 14px;
+    }
+    .voice-btn {
+      background: #2563eb; color: #fff; border: none; padding: 12px 14px;
+      border-radius: 10px; font-weight: bold; font-size: 13px; cursor: pointer;
+    }
+    .close-btn {
+      background: #334155; color: #fff; border: none; padding: 12px 14px;
+      border-radius: 10px; font-weight: bold; font-size: 13px; cursor: pointer;
+    }
+
+    /* ટેસ્ટ/ડેમો મોડ બટન જો માર્કર ફાઈલ હજુ તૈયાર ન હોય તો */
+    .demo-trigger {
+      position: fixed; top: 68px; right: 12px; z-index: 25;
+      background: rgba(234, 179, 8, 0.9); color: #111; border: none;
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="ar-container">
+    <div class="top-bar">
+      <div class="top-title">🎭 કથકલી AR (Kathakali AR)</div>
+      <div class="badge">WebAR Live</div>
+    </div>
+
+    <button class="demo-trigger" onclick="showKathakaliExperience(true)">ડેમો વિગત જુઓ</button>
+
+    <div class="scan-hint" id="scan-hint">
+      📷 કેમેરાથી <strong>કથકલી</strong> નો ફોટો સ્કેન કરો — વિગત અને YouTube Shorts ખુલશે
+    </div>
+
+    <div id="info-panel">
+      <h2>🎭 કથકલી — કેરળનું શાસ્ત્રીય નૃત્ય</h2>
+      <p id="kathakali-desc">
+        કથકલી એ ભારતના કેરળ રાજ્યની પ્રસિદ્ધ શાસ્ત્રીય નૃત્ય-નાટિકા છે. તેમાં લીલો મેકઅપ, ભવ્ય પોશાક, આંખો અને ભવાઈના હાવભાવ તેમજ હાથની મુદ્રાઓ દ્વારા પૌરાણિક કથાઓ રજૂ કરવામાં આવે છે.
+      </p>
+      <div class="btn-row">
+        <a id="yt-link" class="yt-btn" href="https://www.youtube.com/shorts/dh0CW5SNpZU" target="_blank" rel="noopener noreferrer">
+          ▶ YouTube Shorts જુઓ
+        </a>
+        <button class="voice-btn" onclick="speakGujarati()">🔊 અવાજ સાંભળો</button>
+        <button class="close-btn" onclick="hideInfo()">બંધ કરો</button>
+      </div>
+    </div>
+
+    <!-- નોંધ: તમારા કથકલી ફોટામાંથી બનેલી .mind ફાઈલનો પાથ નીચે imageTargetSrc માં મૂકો -->
+    <a-scene
+      mindar-image="imageTargetSrc: ./kathakali.mind; autoStart: true; uiScanning: yes; uiLoading: yes;"
+      color-space="sRGB"
+      renderer="colorManagement: true, physicallyCorrectLights"
+      vr-mode-ui="enabled: false"
+      device-orientation-permission-ui="enabled: false">
+
+      <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+      <a-entity id="kathakali-target" mindar-image-target="targetIndex: 0">
+        <!-- ફોટા ઉપર AR ફ્રેમ અને 3D ટેગ -->
+        <a-plane color="#22c55e" opacity="0.22" position="0 0 0" height="1.45" width="0.95"></a-plane>
+        <a-text
+          value="KATHAKALI - KERALA"
+          color="#fde047"
+          align="center"
+          position="0 0.82 0.05"
+          scale="0.35 0.35 0.35">
+        </a-text>
+      </a-entity>
+    </a-scene>
+  </div>
+
+  <script>
+    const YT_URL = "https://www.youtube.com/shorts/dh0CW5SNpZU";
+    const infoPanel = document.getElementById("info-panel");
+    const scanHint = document.getElementById("scan-hint");
+    const targetEl = document.getElementById("kathakali-target");
+
+    function speakGujarati() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const text = document.getElementById("kathakali-desc").innerText;
+        const msg = new SpeechSynthesisUtterance(text);
+        msg.lang = "gu-IN";
+        msg.rate = 0.95;
+        window.speechSynthesis.speak(msg);
+      }
+    }
+
+    function showKathakaliExperience(openDirectLink = false) {
+      scanHint.style.display = "none";
+      infoPanel.style.display = "block";
+      speakGujarati();
+
+      // જો ફોટો સ્કેન થતા જ સીધી YouTube લિંક નવી ટેબમાં ખોલવી હોય તો:
+      if (openDirectLink && false) {
+        window.open(YT_URL, "_blank", "noopener,noreferrer");
+      }
+    }
+
+    function hideInfo() {
+      infoPanel.style.display = "none";
+      scanHint.style.display = "block";
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    if (targetEl) {
+      targetEl.addEventListener("targetFound", () => {
+        showKathakaliExperience(false);
+        // જો સ્કેન કરતા જ સીધો વિડિયો ખોલવો હોય તો નીચેની લીટી અન-કમેન્ટ કરો:
+        // window.location.href = YT_URL;
+      });
+
+      targetEl.addEventListener("targetLost", () => {
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+        }
+      });
+    }
+  </script>
+</body>
+</html>
